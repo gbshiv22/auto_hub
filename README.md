@@ -13,5 +13,3 @@ An ultra-lightweight, zero-dependency offline administration dashboard and task 
 1. Double-click **`start.bat`**.
 2. The local server starts and opens the dashboard in Microsoft Edge app mode.
 3. Manage, run, or import automation scripts instantly!
-
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
