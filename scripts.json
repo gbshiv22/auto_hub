@@ -1,0 +1,164 @@
+[
+    {
+        "id": "sample-recycle-bin",
+        "title": "Empty Recycle Bin",
+        "description": "Purges deleted files from the Windows Recycle Bin on all drives.",
+        "category": "Maintenance",
+        "type": "button",
+        "interpreter": "powershell",
+        "command": "Clear-RecycleBin -Force -ErrorAction SilentlyContinue; Write-Output 'Recycle Bin successfully emptied.'",
+        "elevated": false
+    },
+    {
+        "id": "sample-restart-explorer",
+        "title": "Restart Windows Explorer",
+        "description": "Restarts explorer.exe to resolve frozen taskbars or desktop glitches.",
+        "category": "System",
+        "type": "button",
+        "interpreter": "powershell",
+        "command": "Stop-Process -Name explorer -Force; Start-Sleep -Seconds 1; Start-Process explorer.exe; Write-Output 'Windows Explorer restarted.'",
+        "elevated": false
+    },
+    {
+        "id": "sample-disk-health",
+        "title": "Disk Space Health Check",
+        "description": "Displays available and total storage capacities across all local drives.",
+        "category": "System",
+        "type": "button",
+        "interpreter": "powershell",
+        "command": "Get-PSDrive -PSProvider FileSystem | Select-Object Root, @{Name='Free (GB)';Expression={[math]::Round($_.Free/1GB,1)}}, @{Name='Total (GB)';Expression={[math]::Round(($_.Used+$_.Free)/1GB,1)}}, @{Name='% Free';Expression={[math]::Round(($_.Free/($_.Used+$_.Free))*100,1)}} | Format-Table -AutoSize | Out-String",
+        "elevated": false
+    },
+    {
+        "id": "sample-listening-ports",
+        "title": "List Listening TCP Ports",
+        "description": "Inspects local ports currently listening for incoming connections.",
+        "category": "Network",
+        "type": "button",
+        "interpreter": "powershell",
+        "command": "Get-NetTCPConnection -State Listen | Select-Object LocalAddress, LocalPort, OwningProcess | Sort-Object LocalPort | Format-Table -AutoSize | Out-String",
+        "elevated": false
+    },
+    {
+        "id": "sample-system-uptime",
+        "title": "System Uptime & OS Build",
+        "description": "Shows how long Windows has been running and the current OS build number.",
+        "category": "System",
+        "type": "button",
+        "interpreter": "powershell",
+        "command": "$boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime; $uptime = (Get-Date) - $boot; [PSCustomObject]@{ 'Last Boot' = $boot; 'Uptime Days' = $uptime.Days; 'Uptime Hours' = $uptime.Hours; 'Uptime Minutes' = $uptime.Minutes; 'Windows Build' = [System.Environment]::OSVersion.Version.ToString() } | Format-List | Out-String",
+        "elevated": false
+    },
+    {
+        "id": "sample-clear-temp",
+        "title": "Purge User Temp Directory",
+        "description": "Deletes leftover cache and temp files from %TEMP% safely.",
+        "category": "Maintenance",
+        "type": "button",
+        "interpreter": "powershell",
+        "command": "Remove-Item -Path \"$env:TEMP\\*\" -Recurse -Force -ErrorAction SilentlyContinue; Write-Output 'Temp folder cleaned.'",
+        "elevated": false
+    },
+    {
+        "id": "sample-update-service",
+        "title": "Windows Update Service (wuauserv)",
+        "description": "Toggle the background Windows Update service state on or off.",
+        "category": "System",
+        "type": "toggle",
+        "interpreter": "powershell",
+        "check_command": "(Get-Service -Name wuauserv -ErrorAction SilentlyContinue).Status -eq 'Running'",
+        "on_command": "Start-Service -Name wuauserv",
+        "off_command": "Stop-Service -Name wuauserv -Force",
+        "elevated": true
+    },
+    {
+        "id": "sample-renew-dhcp",
+        "title": "Renew DHCP Network Lease",
+        "description": "Releases and requests a fresh IPv4 lease from your router.",
+        "category": "Network",
+        "type": "button",
+        "interpreter": "cmd",
+        "command": "ipconfig /release & ipconfig /renew",
+        "elevated": false
+    },
+    {
+        "id": "test-dir-listing",
+        "title": "Directory Listing (dir)",
+        "description": "Lists files and folders in the current directory using simple cmd dir.",
+        "category": "Testing",
+        "type": "button",
+        "interpreter": "cmd",
+        "command": "dir",
+        "elevated": false
+    },
+    {
+        "id": "test-network-devices",
+        "title": "Show Network Devices",
+        "description": "Displays all active IP and MAC addresses found on local network subnet using arp.",
+        "category": "Network",
+        "type": "button",
+        "interpreter": "cmd",
+        "command": "arp -a",
+        "elevated": false
+    },
+    {
+        "id": "test-mac-address-viewer",
+        "title": "View Network Adapters MAC",
+        "description": "Shows network adapters and their physical MAC addresses using getmac.",
+        "category": "Network",
+        "type": "button",
+        "interpreter": "cmd",
+        "command": "getmac /v",
+        "elevated": false
+    },
+    {
+        "id": "test-random-mac-changer",
+        "title": "Random MAC Address Changer (Wi-Fi)",
+        "description": "Generates a randomized locally-administered MAC and assigns it to Wi-Fi adapter.",
+        "category": "Network",
+        "type": "button",
+        "interpreter": "powershell",
+        "command": "$rand = '02' + (-join ((1..5) | ForEach-Object { '{0:X2}' -f (Get-Random -Max 256) })); Set-NetAdapter -Name 'Wi-Fi' -MacAddress $rand -Confirm:$false; Write-Output \"New MAC applied to Wi-Fi: $rand\"",
+        "elevated": true
+    },
+    {
+        "id": "test-reset-mac",
+        "title": "Reset Wi-Fi MAC to Default",
+        "description": "Restores original manufacturer hardware MAC address for the Wi-Fi adapter.",
+        "category": "Network",
+        "type": "button",
+        "interpreter": "powershell",
+        "command": "Reset-NetAdapterAdvancedProperty -Name 'Wi-Fi' -DisplayName 'Network Address' -ErrorAction SilentlyContinue; Restart-NetAdapter -Name 'Wi-Fi'; Write-Output 'Wi-Fi MAC restored to default hardware address.'",
+        "elevated": true
+    },
+    {
+        "id": "test-ping-gateway",
+        "title": "Ping Default Gateway",
+        "description": "Quick connectivity test pinging the local gateway router.",
+        "category": "Network",
+        "type": "button",
+        "interpreter": "cmd",
+        "command": "ping -n 3 192.168.29.1",
+        "elevated": false
+    },
+    {
+        "id": "test-ipconfig-summary",
+        "title": "IP Configuration Summary",
+        "description": "Displays basic IP addresses, subnet mask, and gateway.",
+        "category": "Network",
+        "type": "button",
+        "interpreter": "cmd",
+        "command": "ipconfig",
+        "elevated": false
+    },
+    {
+        "id": "act-64ade134",
+        "title": "php version",
+        "description": "php version,,,,,,,php version",
+        "category": "System",
+        "interpreter": "cmd",
+        "type": "button",
+        "elevated": false,
+        "command": "where php\nphp -v\n"
+    }
+]

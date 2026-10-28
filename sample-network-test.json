@@ -1,0 +1,72 @@
+[
+  {
+    "id": "test-dir-listing",
+    "title": "Directory Listing (dir)",
+    "description": "Lists files and folders in the current directory using simple cmd dir.",
+    "category": "Testing",
+    "type": "button",
+    "interpreter": "cmd",
+    "command": "dir",
+    "elevated": false
+  },
+  {
+    "id": "test-network-devices",
+    "title": "Show Network Devices",
+    "description": "Displays all active IP and MAC addresses found on local network subnet using arp.",
+    "category": "Network",
+    "type": "button",
+    "interpreter": "cmd",
+    "command": "arp -a",
+    "elevated": false
+  },
+  {
+    "id": "test-mac-address-viewer",
+    "title": "View Network Adapters MAC",
+    "description": "Shows network adapters and their physical MAC addresses using getmac.",
+    "category": "Network",
+    "type": "button",
+    "interpreter": "cmd",
+    "command": "getmac /v",
+    "elevated": false
+  },
+  {
+    "id": "test-random-mac-changer",
+    "title": "Random MAC Address Changer (Wi-Fi)",
+    "description": "Generates a randomized locally-administered MAC and assigns it to Wi-Fi adapter.",
+    "category": "Network",
+    "type": "button",
+    "interpreter": "powershell",
+    "command": "$rand = '02' + (-join ((1..5) | ForEach-Object { '{0:X2}' -f (Get-Random -Max 256) })); Set-NetAdapter -Name 'Wi-Fi' -MacAddress $rand -Confirm:$false; Write-Output \"New MAC applied to Wi-Fi: $rand\"",
+    "elevated": true
+  },
+  {
+    "id": "test-reset-mac",
+    "title": "Reset Wi-Fi MAC to Default",
+    "description": "Restores original manufacturer hardware MAC address for the Wi-Fi adapter.",
+    "category": "Network",
+    "type": "button",
+    "interpreter": "powershell",
+    "command": "Reset-NetAdapterAdvancedProperty -Name 'Wi-Fi' -DisplayName 'Network Address' -ErrorAction SilentlyContinue; Restart-NetAdapter -Name 'Wi-Fi'; Write-Output 'Wi-Fi MAC restored to default hardware address.'",
+    "elevated": true
+  },
+  {
+    "id": "test-ping-gateway",
+    "title": "Ping Default Gateway",
+    "description": "Quick connectivity test pinging the local gateway router.",
+    "category": "Network",
+    "type": "button",
+    "interpreter": "cmd",
+    "command": "ping -n 3 192.168.29.1",
+    "elevated": false
+  },
+  {
+    "id": "test-ipconfig-summary",
+    "title": "IP Configuration Summary",
+    "description": "Displays basic IP addresses, subnet mask, and gateway.",
+    "category": "Network",
+    "type": "button",
+    "interpreter": "cmd",
+    "command": "ipconfig",
+    "elevated": false
+  }
+]

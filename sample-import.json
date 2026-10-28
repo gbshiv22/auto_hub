@@ -1,0 +1,84 @@
+[
+  {
+    "id": "sample-recycle-bin",
+    "title": "Empty Recycle Bin",
+    "description": "Purges deleted files from the Windows Recycle Bin on all drives.",
+    "category": "Maintenance",
+    "type": "button",
+    "interpreter": "powershell",
+    "command": "Clear-RecycleBin -Force -ErrorAction SilentlyContinue; Write-Output 'Recycle Bin successfully emptied.'",
+    "elevated": false
+  },
+  {
+    "id": "sample-restart-explorer",
+    "title": "Restart Windows Explorer",
+    "description": "Restarts explorer.exe to resolve frozen taskbars or desktop glitches.",
+    "category": "System",
+    "type": "button",
+    "interpreter": "powershell",
+    "command": "Stop-Process -Name explorer -Force; Start-Sleep -Seconds 1; Start-Process explorer.exe; Write-Output 'Windows Explorer restarted.'",
+    "elevated": false
+  },
+  {
+    "id": "sample-disk-health",
+    "title": "Disk Space Health Check",
+    "description": "Displays available and total storage capacities across all local drives.",
+    "category": "System",
+    "type": "button",
+    "interpreter": "powershell",
+    "command": "Get-PSDrive -PSProvider FileSystem | Select-Object Root, @{Name='Free (GB)';Expression={[math]::Round($_.Free/1GB,1)}}, @{Name='Total (GB)';Expression={[math]::Round(($_.Used+$_.Free)/1GB,1)}}, @{Name='% Free';Expression={[math]::Round(($_.Free/($_.Used+$_.Free))*100,1)}} | Format-Table -AutoSize | Out-String",
+    "elevated": false
+  },
+  {
+    "id": "sample-listening-ports",
+    "title": "List Listening TCP Ports",
+    "description": "Inspects local ports currently listening for incoming connections.",
+    "category": "Network",
+    "type": "button",
+    "interpreter": "powershell",
+    "command": "Get-NetTCPConnection -State Listen | Select-Object LocalAddress, LocalPort, OwningProcess | Sort-Object LocalPort | Format-Table -AutoSize | Out-String",
+    "elevated": false
+  },
+  {
+    "id": "sample-system-uptime",
+    "title": "System Uptime & OS Build",
+    "description": "Shows how long Windows has been running and the current OS build number.",
+    "category": "System",
+    "type": "button",
+    "interpreter": "powershell",
+    "command": "$boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime; $uptime = (Get-Date) - $boot; [PSCustomObject]@{ 'Last Boot' = $boot; 'Uptime Days' = $uptime.Days; 'Uptime Hours' = $uptime.Hours; 'Uptime Minutes' = $uptime.Minutes; 'Windows Build' = [System.Environment]::OSVersion.Version.ToString() } | Format-List | Out-String",
+    "elevated": false
+  },
+  {
+    "id": "sample-clear-temp",
+    "title": "Purge User Temp Directory",
+    "description": "Deletes leftover cache and temp files from %TEMP% safely.",
+    "category": "Maintenance",
+    "type": "button",
+    "interpreter": "powershell",
+    "command": "Remove-Item -Path \"$env:TEMP\\*\" -Recurse -Force -ErrorAction SilentlyContinue; Write-Output 'Temp folder cleaned.'",
+    "elevated": false
+  },
+  {
+    "id": "sample-update-service",
+    "title": "Windows Update Service (wuauserv)",
+    "description": "Toggle the background Windows Update service state on or off.",
+    "category": "System",
+    "type": "toggle",
+    "interpreter": "powershell",
+    "check_command": "(Get-Service -Name wuauserv -ErrorAction SilentlyContinue).Status -eq 'Running'",
+    "on_command": "Start-Service -Name wuauserv",
+    "off_command": "Stop-Service -Name wuauserv -Force",
+    "elevated": true
+  },
+  {
+    "id": "sample-renew-dhcp",
+    "title": "Renew DHCP Network Lease",
+    "description": "Releases and requests a fresh IPv4 lease from your router.",
+    "category": "Network",
+    "type": "button",
+    "interpreter": "cmd",
+    "command": "ipconfig /release & ipconfig /renew",
+    "elevated": false
+  }
+]

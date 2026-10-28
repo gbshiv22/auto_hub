@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Windows Automation Hub</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --surface: #121929;
+      --surface-hover: #19233a;
+      --surface-active: #202d4a;
+      --border: #232f48;
+      --border-focus: #4f46e5;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-glow: rgba(79, 70, 229, 0.25);
+      --success: #16a34a;
+      --success-hover: #15803d;
+      --success-glow: rgba(22, 163, 74, 0.25);
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --admin-bg: #451a03;
+      --admin-border: #92400e;
+      --admin-text: #fde047;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: Consolas, "Cascadia Code", "Courier New", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Top Navigation Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 18px;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .brand-section {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .brand-title {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      letter-spacing: -0.3px;
+    }
+
+    .status-pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(22, 163, 74, 0.15);
+      color: #4ade80;
+      border: 1px solid rgba(22, 163, 74, 0.3);
+    }
+    .status-pill.offline {
+      background: rgba(220, 38, 38, 0.15);
+      color: #f87171;
+      border-color: rgba(220, 38, 38, 0.3);
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    .brand-subtitle {
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Header Toolbar Controls */
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-box input {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px 8px 32px;
+      border-radius: 7px;
+      outline: none;
+      font-size: 0.85rem;
+      width: 220px;
+      transition: all 0.2s ease;
+    }
+    .search-box input:focus {
+      border-color: var(--primary);
+      width: 280px;
+      box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      color: var(--muted);
+      pointer-events: none;
+      font-size: 0.85rem;
+    }
+
+    /* Category Pill Navigation */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .filter-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .filter-pill:hover {
+      color: var(--text);
+      background: var(--surface-hover);
+    }
+    .filter-pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      font-weight: 600;
+      box-shadow: 0 2px 8px var(--primary-glow);
+    }
+
+    .card-code-preview {
+      background: #080c16;
+      border: 1px solid #1a243a;
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: #818cf8;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      user-select: all;
+    }
+
+    /* Import Drop Zone inside Dialog */
+    .drop-zone {
+      border: 2px dashed #33446b;
+      border-radius: 8px;
+      padding: 24px 16px;
+      text-align: center;
+      background: #090e1a;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--primary);
+      background: rgba(79, 70, 229, 0.08);
+    }
+
+    .import-preview-list {
+      max-height: 180px;
+      overflow-y: auto;
+      margin: 12px 0;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #070b14;
+    }
+    .import-preview-item {
+      padding: 8px 12px;
+      border-bottom: 1px solid #162035;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+    }
+    .import-preview-item:last-child { border-bottom: none; }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 0.85rem;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      z-index: 100;
+      animation: slideIn 0.2s ease-out;
+    }
+    @keyframes slideIn {
+      from { transform: translateX(30px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+      gap: 8px;
+    }
+    .brand p {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    /* Form Controls */
+    input[type="text"], input[type="search"], textarea, select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 11px;
+      border-radius: 6px;
+      outline: none;
+      font-size: 0.85rem;
+      font-family: inherit;
+      transition: border-color 0.15s ease;
+    }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--primary);
+    }
+    textarea {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      resize: vertical;
+      line-height: 1.4;
+    }
+
+    /* Buttons */
+    button, .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s ease, opacity 0.15s ease;
+      user-select: none;
+    }
+    button:hover, .btn:hover { background: var(--primary-hover); }
+    button:disabled, .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: #1e293b;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover {
+      background: var(--border);
+      color: var(--text);
+    }
+    .btn-run {
+      background: var(--primary);
+      min-width: 80px;
+    }
+    .btn-toggle-on {
+      background: var(--success);
+      min-width: 80px;
+    }
+    .btn-toggle-on:hover { background: var(--success-hover); }
+    .btn-toggle-off {
+      background: var(--danger);
+      min-width: 80px;
+    }
+    .btn-toggle-off:hover { background: var(--danger-hover); }
+
+    /* Card Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      transition: border-color 0.2s ease, transform 0.1s ease;
+    }
+    .card:hover {
+      border-color: #33446b;
+    }
+    .card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .badges {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .badge {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      background: #1e293b;
+      color: #818cf8;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .badge-shell {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      background: #182238;
+      color: #94a3b8;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+    }
+    .badge-admin {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      background: var(--admin-bg);
+      color: var(--admin-text);
+      border: 1px solid var(--admin-border);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+    .card-title {
+      font-weight: 600;
+      font-size: 1rem;
+      color: #fff;
+    }
+    .card-desc {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-top: 4px;
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      margin-top: auto;
+    }
+    .card-actions {
+      display: flex;
+      gap: 10px;
+    }
+    .card-actions a {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-decoration: none;
+      cursor: pointer;
+      transition: color 0.15s ease;
+    }
+    .card-actions a:hover { color: #fff; }
+    .card-actions a.delete:hover { color: #f87171; }
+
+    /* Empty state */
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+    }
+
+    /* Terminal Console Drawer */
+    #consoleDrawer {
+      background: #050811;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: #4ade80;
+      display: none;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+    #consoleDrawer .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--muted);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 0.78rem;
+      margin-bottom: 8px;
+      border-bottom: 1px solid #1c2740;
+      padding-bottom: 6px;
+    }
+    .status-tag {
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+    .status-success { background: #064e3b; color: #6ee7b7; }
+    .status-error { background: #7f1d1d; color: #fca5a5; }
+    #consoleText {
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 220px;
+      overflow-y: auto;
+      line-height: 1.45;
+    }
+
+    /* Pure HTML5 Native Dialog */
+    dialog {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 22px;
+      max-width: 520px;
+      width: 90%;
+      margin: auto;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+    }
+    dialog::backdrop {
+      background: rgba(4, 7, 13, 0.75);
+      backdrop-filter: blur(2px);
+    }
+    dialog h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+    .form-group label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .form-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<div class="container">
+  <!-- Top Navigation Header -->
+  <header>
+    <div class="brand-section">
+      <div class="brand-title">
+        <span>⚡ Windows Automation Hub</span>
+        <span id="connectionBadge" class="status-pill">
+          <span class="status-dot"></span>
+          <span id="connectionText">Checking...</span>
+        </span>
+      </div>
+      <div class="brand-subtitle">
+        <span>Local Offline Administration Center</span>
+        <span>•</span>
+        <span id="cardCountLabel">0 Actions</span>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="search" id="searchInput" placeholder="Search actions..." oninput="filterCards()" aria-label="Search actions">
+      </div>
+      <button onclick="openModal()">+ Add Action</button>
+      <button type="button" class="btn btn-secondary" onclick="openImportModal()">📥 Import</button>
+      <a href="/api/export" class="btn btn-secondary" download="scripts-backup.json">💾 Backup</a>
+    </div>
+  </header>
+
+  <!-- Category Filter Pills -->
+  <div class="filter-bar" id="categoryFilterBar">
+    <div class="filter-pill active" onclick="setCategoryFilter('ALL', this)">All Cards</div>
+  </div>
+
+  <!-- Dynamic Card Grid -->
+  <div class="grid" id="cardGrid"></div>
+
+  <!-- Terminal Console Drawer -->
+  <div id="consoleDrawer">
+    <div class="header">
+      <div class="header-left">
+        <strong>Execution Console</strong>
+        <span id="consoleStatus" class="status-tag status-success">Ready</span>
+        <span id="consoleTimestamp" style="color: var(--dim); font-size: 0.75rem;"></span>
+      </div>
+      <div class="header-right">
+        <span onclick="copyConsoleOutput()">Copy</span>
+        <span onclick="clearConsole()">Clear</span>
+        <span onclick="document.getElementById('consoleDrawer').style.display='none'">✕ Close</span>
+      </div>
+    </div>
+    <div id="consoleText"></div>
+  </div>
+</div>
+
+<!-- Add / Edit Modal Dialog -->
+<dialog id="actionModal">
+  <form onsubmit="handleFormSubmit(event)">
+    <h2 id="modalTitle">New Action Card</h2>
+    <input type="hidden" id="formId">
+
+    <div class="form-group">
+      <label for="formTitle">Action Title</label>
+      <input type="text" id="formTitle" placeholder="e.g., Flush DNS, Kill Browsers" required>
+    </div>
+
+    <div class="form-group">
+      <label for="formDesc">Description</label>
+      <input type="text" id="formDesc" placeholder="Brief summary of what this automation does">
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label for="formCat">Category</label>
+        <input type="text" id="formCat" placeholder="Maintenance, System, Network" list="categorySuggestions">
+        <datalist id="categorySuggestions">
+          <option value="Maintenance">
+          <option value="System">
+          <option value="Network">
+          <option value="Security">
+          <option value="Testing">
+          <option value="Developer">
+        </datalist>
+      </div>
+      <div class="form-group">
+        <label for="formInterpreter">Shell Interpreter</label>
+        <select id="formInterpreter">
+          <option value="powershell">PowerShell</option>
+          <option value="cmd">CMD / Batch</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="formType">Card Type</label>
+      <select id="formType" onchange="toggleFormFields()">
+        <option value="button">Standard Button (Single Action)</option>
+        <option value="toggle">State Switch (Toggle ON / OFF)</option>
+      </select>
+    </div>
+
+    <div class="form-group" id="groupCommand">
+      <label for="formCommand">Command / Script</label>
+      <textarea id="formCommand" rows="4" placeholder="PowerShell or Batch command..."></textarea>
+    </div>
+
+    <div id="groupToggle" style="display:none; flex-direction:column; gap:10px;">
+      <div class="form-group">
+        <label for="formCheckCmd">Check Status Command (Returns True or False)</label>
+        <input type="text" id="formCheckCmd" placeholder="(Get-Service -Name wuauserv).Status -eq 'Running'">
+      </div>
+      <div class="form-group">
+        <label for="formOnCmd">Turn ON Command</label>
+        <input type="text" id="formOnCmd" placeholder="Start-Service -Name wuauserv">
+      </div>
+      <div class="form-group">
+        <label for="formOffCmd">Turn OFF Command</label>
+        <input type="text" id="formOffCmd" placeholder="Stop-Service -Name wuauserv -Force">
+      </div>
+    </div>
+
+    <div class="form-group" style="flex-direction:row; align-items:center; gap:8px; margin-top:4px;">
+      <input type="checkbox" id="formElevated" style="cursor:pointer; width:16px; height:16px;">
+      <label for="formElevated" style="color:var(--text); cursor:pointer; text-transform:none; font-weight:normal; font-size:0.85rem;">
+        Require Administrator Privileges (Triggers Windows UAC)
+      </label>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="btn btn-secondary" onclick="document.getElementById('actionModal').close()">Cancel</button>
+      <button type="submit">Save Action</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Dedicated Import Modal Dialog -->
+<dialog id="importModal">
+  <h2>Import Automation Cards</h2>
+  <div class="drop-zone" id="dropZone" onclick="document.getElementById('importFileInput').click()">
+    <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;" onchange="onFileSelected(event)">
+    <div style="font-size: 2.2rem; margin-bottom: 6px;">📂</div>
+    <div style="font-weight: 600; color: #fff; margin-bottom: 4px;">Click to choose JSON file</div>
+    <div style="font-size: 0.8rem; color: var(--muted);">or drag and drop sample-network-test.json / sample-import.json here</div>
+  </div>
+
+  <div id="importDetails" style="display:none; margin-top: 16px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.85rem; margin-bottom: 8px;">
+      <strong id="importFileName" style="color:#fff;"></strong>
+      <span id="importItemCount" class="badge"></span>
+    </div>
+    <div class="import-preview-list" id="importPreviewList"></div>
+
+    <div style="background:#0b1120; border:1px solid #1e2d4d; border-radius:6px; padding:10px 12px; margin-top:10px; font-size:0.78rem; color:var(--muted); line-height:1.45;">
+      <strong>Merge:</strong> Keeps your existing cards, updates any with matching IDs, and appends new cards.<br>
+      <strong>Replace All:</strong> Overwrites your current dashboard with only the imported cards.
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <button type="button" class="btn btn-secondary" onclick="document.getElementById('importModal').close()">Cancel</button>
+    <button type="button" class="btn btn-secondary" id="btnMergeImport" style="display:none;" onclick="applyImport('merge')">Merge with Existing</button>
+    <button type="button" class="btn" id="btnReplaceImport" style="display:none; background:var(--danger);" onclick="applyImport('replace')">Replace All Cards</button>
+  </div>
+</dialog>
+
+<script>
+  let scripts = [];
+  let toggles = {};
+  let currentCategory = 'ALL';
+  let pendingImportList = null;
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function showToast(msg, isError = false) {
+    const t = document.getElementById('toast');
+    t.innerText = msg;
+    t.style.display = 'flex';
+    t.style.borderColor = isError ? '#991b1b' : '#334155';
+    t.style.background = isError ? '#450a0a' : '#1e293b';
+    clearTimeout(t.timer);
+    t.timer = setTimeout(() => { t.style.display = 'none'; }, 3200);
+  }
+
+  async function checkServerHealth() {
+    const badge = document.getElementById('connectionBadge');
+    const text = document.getElementById('connectionText');
+    try {
+      const res = await fetch('/api/scripts', { cache: 'no-store' });
+      if (res.ok) {
+        badge.className = 'status-pill';
+        text.innerText = 'Online (127.0.0.1:49152)';
+        return true;
+      }
+    } catch (e) {
+      // offline
+    }
+    badge.className = 'status-pill offline';
+    text.innerText = 'Offline (Run start.bat)';
+    return false;
+  }
+
+  async function loadData() {
+    const isUp = await checkServerHealth();
+    if (!isUp) {
+      showConsole('Unable to connect to PHP server. Run start.bat to start the service.', false, 1);
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/scripts', { cache: 'no-store' });
+      scripts = await res.json();
+      updateCategories();
+      renderCards();
+
+      // Concurrently query status for toggle cards
+      const toggleCards = scripts.filter(s => s.type === 'toggle');
+      toggleCards.forEach(async s => {
+        try {
+          const statusRes = await fetch(`/api/status/${encodeURIComponent(s.id)}`).then(r => r.json());
+          toggles[s.id] = !!statusRes.active;
+          const btn = document.getElementById(`toggle-btn-${s.id}`);
+          if (btn) updateToggleButton(btn, toggles[s.id]);
+        } catch (e) {
+          console.error('Toggle status fetch error:', s.id, e);
+        }
+      });
+    } catch (e) {
+      showConsole('Failed to load scripts: ' + e, false, 1);
+    }
+  }
+
+  function updateCategories() {
+    const cats = ['ALL'];
+    scripts.forEach(s => {
+      const cat = (s.category || 'General').trim();
+      if (!cats.includes(cat)) cats.push(cat);
+    });
+
+    const bar = document.getElementById('categoryFilterBar');
+    bar.innerHTML = '';
+    cats.forEach(c => {
+      const count = c === 'ALL' ? scripts.length : scripts.filter(s => (s.category || 'General').trim() === c).length;
+      const pill = document.createElement('div');
+      pill.className = `filter-pill ${currentCategory === c ? 'active' : ''}`;
+      pill.innerText = `${c} (${count})`;
+      pill.onclick = () => setCategoryFilter(c, pill);
+      bar.appendChild(pill);
+    });
+
+    const toggleCount = scripts.filter(s => s.type === 'toggle').length;
+    const buttonCount = scripts.length - toggleCount;
+    document.getElementById('cardCountLabel').innerText = `${scripts.length} Cards (${buttonCount} Actions, ${toggleCount} Toggles)`;
+  }
+
+  function setCategoryFilter(cat, element) {
+    currentCategory = cat;
+    document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+    if (element) element.classList.add('active');
+    renderCards();
+  }
+
+  function renderCards() {
+    const grid = document.getElementById('cardGrid');
+    grid.innerHTML = '';
+
+    const query = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+    const filtered = scripts.filter(item => {
+      const matchesCat = currentCategory === 'ALL' || (item.category || 'General').trim() === currentCategory;
+      const matchesSearch = !query ||
+        (item.title && item.title.toLowerCase().includes(query)) ||
+        (item.description && item.description.toLowerCase().includes(query)) ||
+        (item.category && item.category.toLowerCase().includes(query));
+      return matchesCat && matchesSearch;
+    });
+
+    if (filtered.length === 0) {
+      grid.innerHTML = `
+        <div class="empty-state">
+          <div style="font-size: 2.2rem;">📂</div>
+          <h3>No matching automation cards</h3>
+          <p>Click <strong>+ Add Action</strong> or <strong>📥 Import</strong> to load cards.</p>
+        </div>
+      `;
+      return;
+    }
+
+    filtered.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      const shellName = (item.interpreter || 'powershell').toUpperCase();
+      const codeSnippet = item.type === 'button'
+        ? (item.command || '')
+        : `Check: ${item.check_command || ''}`;
+
+      card.innerHTML = `
+        <div class="card-top">
+          <div class="card-meta">
+            <div class="badges">
+              <span class="badge">${escapeHtml(item.category || 'General')}</span>
+              <span class="badge-shell">${escapeHtml(shellName)}</span>
+            </div>
+            ${item.elevated ? '<span class="badge-admin">🛡 Admin</span>' : ''}
+          </div>
+          <div class="card-title">${escapeHtml(item.title)}</div>
+          <div class="card-desc">${escapeHtml(item.description || 'No description provided.')}</div>
+          <div class="card-code-preview" title="${escapeHtml(codeSnippet)}">${escapeHtml(codeSnippet)}</div>
+        </div>
+        <div class="card-footer">
+          ${item.type === 'button'
+            ? `<button class="btn-run" onclick="runAction('${escapeHtml(item.id)}', this)">▶ Run</button>`
+            : `<button id="toggle-btn-${escapeHtml(item.id)}" class="btn-toggle-off" onclick="toggleAction('${escapeHtml(item.id)}', this)">OFF</button>`
+          }
+          <div class="card-actions">
+            <a onclick="editCard('${escapeHtml(item.id)}')">✏ Edit</a>
+            <a class="delete" onclick="deleteCard('${escapeHtml(item.id)}')">🗑 Delete</a>
+          </div>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  function filterCards() {
+    renderCards();
+  }
+
+  async function runAction(id, btn) {
+    const prevText = btn.innerText;
+    btn.disabled = true;
+    btn.innerText = '⏳ Running...';
+    const startTime = performance.now();
+
+    try {
+      const res = await fetch(`/api/run/${encodeURIComponent(id)}`, { method: 'POST' }).then(r => r.json());
+      const duration = Math.round(performance.now() - startTime);
+      showConsole(res.output || 'Command executed.', res.success, res.code, duration);
+      showToast(res.success ? 'Execution succeeded' : 'Execution exited with error', !res.success);
+    } catch (e) {
+      showConsole('Execution failed: ' + e, false, 1);
+      showToast('Execution error', true);
+    } finally {
+      btn.disabled = false;
+      btn.innerText = prevText;
+    }
+  }
+
+  async function toggleAction(id, btn) {
+    btn.disabled = true;
+    const nextState = !toggles[id];
+    btn.innerText = 'Switching...';
+    const startTime = performance.now();
+
+    try {
+      const res = await fetch(`/api/run/${encodeURIComponent(id)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: nextState })
+      }).then(r => r.json());
+
+      const duration = Math.round(performance.now() - startTime);
+
+      if (res.success) {
+        toggles[id] = nextState;
+      }
+      updateToggleButton(btn, toggles[id]);
+      showConsole(res.output || (nextState ? 'Toggled ON' : 'Toggled OFF'), res.success, res.code, duration);
+      showToast(res.success ? (nextState ? 'Switched ON' : 'Switched OFF') : 'Toggle failed', !res.success);
+    } catch (e) {
+      showConsole('Toggle failed: ' + e, false, 1);
+      updateToggleButton(btn, toggles[id]);
+      showToast('Toggle failed: ' + e, true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function updateToggleButton(btn, isActive) {
+    btn.innerText = isActive ? 'ON' : 'OFF';
+    btn.className = isActive ? 'btn-toggle-on' : 'btn-toggle-off';
+  }
+
+  function showConsole(text, success = true, code = 0, durationMs = null) {
+    const drawer = document.getElementById('consoleDrawer');
+    const textEl = document.getElementById('consoleText');
+    const statusTag = document.getElementById('consoleStatus');
+    const timeEl = document.getElementById('consoleTimestamp');
+
+    textEl.innerText = text;
+    statusTag.innerText = success ? `Success (Exit ${code})` : `Failed (Exit ${code})`;
+    statusTag.className = success ? 'status-tag status-success' : 'status-tag status-error';
+
+    const now = new Date().toLocaleTimeString();
+    timeEl.innerText = durationMs !== null ? `${now} • ${durationMs}ms` : now;
+
+    drawer.style.display = 'block';
+    textEl.scrollTop = textEl.scrollHeight;
+  }
+
+  function clearConsole() {
+    document.getElementById('consoleText').innerText = '';
+    document.getElementById('consoleDrawer').style.display = 'none';
+  }
+
+  function copyConsoleOutput() {
+    const text = document.getElementById('consoleText').innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      showToast('Console output copied to clipboard');
+    });
+  }
+
+  async function deleteCard(id) {
+    const target = scripts.find(s => s.id === id);
+    const title = target ? ` "${target.title}"` : '';
+    if (!confirm(`Are you sure you want to delete${title}?`)) return;
+
+    try {
+      await fetch(`/api/scripts/delete/${encodeURIComponent(id)}`, { method: 'POST' });
+      await loadData();
+    } catch (e) {
+      alert('Delete failed: ' + e);
+    }
+  }
+
+  function openModal(item = null) {
+    document.getElementById('modalTitle').innerText = item ? 'Edit Action Card' : 'New Action Card';
+    document.getElementById('formId').value = item ? item.id : '';
+    document.getElementById('formTitle').value = item ? item.title : '';
+    document.getElementById('formDesc').value = item ? (item.description || '') : '';
+    document.getElementById('formCat').value = item ? (item.category || '') : '';
+    document.getElementById('formInterpreter').value = item ? (item.interpreter || 'powershell') : 'powershell';
+    document.getElementById('formType').value = item ? item.type : 'button';
+    document.getElementById('formCommand').value = item ? (item.command || '') : '';
+    document.getElementById('formCheckCmd').value = item ? (item.check_command || '') : '';
+    document.getElementById('formOnCmd').value = item ? (item.on_command || '') : '';
+    document.getElementById('formOffCmd').value = item ? (item.off_command || '') : '';
+    document.getElementById('formElevated').checked = item ? !!item.elevated : false;
+
+    toggleFormFields();
+    document.getElementById('actionModal').showModal();
+  }
+
+  function toggleFormFields() {
+    const isToggle = document.getElementById('formType').value === 'toggle';
+    document.getElementById('groupCommand').style.display = isToggle ? 'none' : 'flex';
+    document.getElementById('groupToggle').style.display = isToggle ? 'flex' : 'none';
+  }
+
+  function editCard(id) {
+    const item = scripts.find(s => s.id === id);
+    if (item) openModal(item);
+  }
+
+  async function handleFormSubmit(e) {
+    e.preventDefault();
+    const type = document.getElementById('formType').value;
+    const payload = {
+      id: document.getElementById('formId').value,
+      title: document.getElementById('formTitle').value.trim(),
+      description: document.getElementById('formDesc').value.trim(),
+      category: document.getElementById('formCat').value.trim() || 'General',
+      interpreter: document.getElementById('formInterpreter').value,
+      type: type,
+      elevated: document.getElementById('formElevated').checked
+    };
+
+    if (type === 'button') {
+      payload.command = document.getElementById('formCommand').value;
+    } else {
+      payload.check_command = document.getElementById('formCheckCmd').value;
+      payload.on_command = document.getElementById('formOnCmd').value;
+      payload.off_command = document.getElementById('formOffCmd').value;
+    }
+
+    try {
+      const res = await fetch('/api/scripts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('Save failed: ' + res.statusText);
+
+      document.getElementById('actionModal').close();
+      await loadData();
+    } catch (err) {
+      alert('Error saving action: ' + err.message);
+    }
+  }
+
+  /* Dedicated Import Flow */
+  function openImportModal() {
+    pendingImportList = null;
+    document.getElementById('importDetails').style.display = 'none';
+    document.getElementById('btnMergeImport').style.display = 'none';
+    document.getElementById('btnReplaceImport').style.display = 'none';
+    document.getElementById('importFileInput').value = '';
+    document.getElementById('importModal').showModal();
+  }
+
+  function onFileSelected(event) {
+    const file = event.target.files && event.target.files[0];
+    if (file) parseImportFile(file);
+  }
+
+  // Setup Drag & Drop on the Drop Zone
+  const dropZone = document.getElementById('dropZone');
+  if (dropZone) {
+    ['dragenter', 'dragover'].forEach(name => {
+      dropZone.addEventListener(name, (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    });
+    ['dragleave', 'drop'].forEach(name => {
+      dropZone.addEventListener(name, (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); });
+    });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) parseImportFile(file);
+    });
+  }
+
+  async function parseImportFile(file) {
+    try {
+      const text = await file.text();
+      let parsed = JSON.parse(text);
+
+      const items = Array.isArray(parsed) ? parsed : (parsed.items && Array.isArray(parsed.items) ? parsed.items : null);
+      if (!items || items.length === 0) {
+        throw new Error('File does not contain an array of cards.');
+      }
+
+      const validItems = items.filter(i => i && typeof i.title === 'string' && i.title.trim() !== '');
+      if (validItems.length === 0) {
+        throw new Error('No valid cards with titles found in the file.');
+      }
+
+      pendingImportList = validItems;
+
+      document.getElementById('importFileName').innerText = file.name;
+      document.getElementById('importItemCount').innerText = `${validItems.length} cards detected`;
+
+      const listEl = document.getElementById('importPreviewList');
+      listEl.innerHTML = '';
+      validItems.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'import-preview-item';
+        row.innerHTML = `
+          <span><strong>${escapeHtml(item.title)}</strong></span>
+          <span style="display:flex; gap:6px;">
+            <span class="badge">${escapeHtml(item.category || 'General')}</span>
+            <span class="badge-shell">${escapeHtml((item.type || 'button').toUpperCase())}</span>
+          </span>
+        `;
+        listEl.appendChild(row);
+      });
+
+      document.getElementById('importDetails').style.display = 'block';
+      document.getElementById('btnMergeImport').style.display = 'inline-flex';
+      document.getElementById('btnReplaceImport').style.display = 'inline-flex';
+    } catch (err) {
+      alert('Could not parse JSON: ' + err.message);
+    }
+  }
+
+  async function applyImport(mode) {
+    if (!pendingImportList) return;
+
+    try {
+      const res = await fetch(`/api/import?mode=${encodeURIComponent(mode)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(pendingImportList)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Server rejected import');
+
+      document.getElementById('importModal').close();
+      showToast(`Imported ${data.count} cards (${mode} mode)`);
+      showConsole(`Import complete: ${data.count} cards active in ${mode} mode.`, true, 0);
+      await loadData();
+    } catch (err) {
+      alert('Import failed: ' + err.message);
+      showConsole('Import failed: ' + err.message, false, 1);
+    }
+  }
+
+  // Periodic health check every 10 seconds
+  setInterval(checkServerHealth, 10000);
+
+  // Initial load
+  loadData();
+</script>
+</body>
+</html>
