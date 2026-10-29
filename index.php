@@ -13,7 +13,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-$dbFile = __DIR__ . DIRECTORY_SEPARATOR . 'scripts.json';
 
 // Serve static assets or frontend
 if ($uri === '/' || $uri === '/index.html') {
@@ -27,37 +26,189 @@ if ($uri === '/' || $uri === '/index.html') {
     return false; // Let PHP CLI built-in server handle existing static files
 }
 
+// Resolve persistent storage directory for SQLite database
+// Uses %APPDATA%\WindowsAutomationHub\hub.sqlite if available, otherwise current directory
+$dataDir = getenv('APPDATA') ?: '';
+if (!empty($dataDir)) {
+    $hubDataDir = $dataDir . DIRECTORY_SEPARATOR . 'WindowsAutomationHub';
+    if (!is_dir($hubDataDir)) {
+        @mkdir($hubDataDir, 0777, true);
+    }
+    $dbFile = $hubDataDir . DIRECTORY_SEPARATOR . 'hub.sqlite';
+} else {
+    $dbFile = __DIR__ . DIRECTORY_SEPARATOR . 'hub.sqlite';
+}
+
+$legacyJsonFile = __DIR__ . DIRECTORY_SEPARATOR . 'scripts.json';
+
 /**
- * Retrieve scripts array from JSON database.
+ * Get or initialize the PDO SQLite connection.
  */
-function getScripts(string $file): array {
-    if (!file_exists($file)) {
-        return [];
+function getDbConnection(string $dbPath, string $seedJsonPath): PDO {
+    static $pdoInstance = null;
+    if ($pdoInstance !== null) {
+        return $pdoInstance;
     }
-    $content = file_get_contents($file);
-    if ($content === false || trim($content) === '') {
-        return [];
+
+    $isNew = !file_exists($dbPath);
+    $pdo = new PDO('sqlite:' . $dbPath);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+
+    // Enable WAL mode for high performance and concurrency
+    $pdo->exec('PRAGMA journal_mode = WAL;');
+    $pdo->exec('PRAGMA foreign_keys = ON;');
+
+    // Create table if not exists
+    $pdo->exec('CREATE TABLE IF NOT EXISTS scripts (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        description TEXT,
+        category TEXT,
+        type TEXT DEFAULT "button",
+        interpreter TEXT DEFAULT "powershell",
+        command TEXT,
+        check_command TEXT,
+        on_command TEXT,
+        off_command TEXT,
+        elevated INTEGER DEFAULT 0,
+        sort_order INTEGER DEFAULT 0
+    );');
+
+    // If new DB or empty table, seed from existing scripts.json
+    $count = (int)$pdo->query('SELECT COUNT(*) FROM scripts')->fetchColumn();
+    if ($count === 0 && file_exists($seedJsonPath)) {
+        $raw = file_get_contents($seedJsonPath);
+        if ($raw !== false && trim($raw) !== '') {
+            $items = json_decode($raw, true);
+            if (is_array($items)) {
+                $stmt = $pdo->prepare('INSERT INTO scripts (
+                    id, title, description, category, type, interpreter,
+                    command, check_command, on_command, off_command, elevated, sort_order
+                ) VALUES (
+                    :id, :title, :description, :category, :type, :interpreter,
+                    :command, :check_command, :on_command, :off_command, :elevated, :sort_order
+                )');
+
+                $order = 0;
+                foreach ($items as $item) {
+                    if (empty($item['title'])) continue;
+                    $stmt->execute([
+                        ':id'            => !empty($item['id']) ? (string)$item['id'] : ('act-' . bin2hex(random_bytes(4))),
+                        ':title'         => (string)$item['title'],
+                        ':description'   => (string)($item['description'] ?? ''),
+                        ':category'      => (string)($item['category'] ?? 'General'),
+                        ':type'          => (string)($item['type'] ?? 'button'),
+                        ':interpreter'   => (string)($item['interpreter'] ?? 'powershell'),
+                        ':command'       => (string)($item['command'] ?? ''),
+                        ':check_command' => (string)($item['check_command'] ?? ''),
+                        ':on_command'    => (string)($item['on_command'] ?? ''),
+                        ':off_command'   => (string)($item['off_command'] ?? ''),
+                        ':elevated'      => !empty($item['elevated']) ? 1 : 0,
+                        ':sort_order'    => $order++
+                    ]);
+                }
+            }
+        }
     }
-    $decoded = json_decode($content, true);
-    return is_array($decoded) ? $decoded : [];
+
+    $pdoInstance = $pdo;
+    return $pdoInstance;
 }
 
 /**
- * Save scripts array to JSON database with pretty formatting.
+ * Format database row into standard API format.
  */
-function saveScripts(string $file, array $data): bool {
-    $json = json_encode(array_values($data), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-    // Atomic write: write to temp file then rename to avoid corruption on crash
-    $tmpFile = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
-    if (file_put_contents($tmpFile, $json, LOCK_EX) === false) {
-        @unlink($tmpFile);
-        return false;
+function formatScriptRow(array $row): array {
+    return [
+        'id'            => (string)$row['id'],
+        'title'         => (string)$row['title'],
+        'description'   => (string)($row['description'] ?? ''),
+        'category'      => (string)($row['category'] ?? 'General'),
+        'type'          => (string)($row['type'] ?? 'button'),
+        'interpreter'   => (string)($row['interpreter'] ?? 'powershell'),
+        'command'       => (string)($row['command'] ?? ''),
+        'check_command' => (string)($row['check_command'] ?? ''),
+        'on_command'    => (string)($row['on_command'] ?? ''),
+        'off_command'   => (string)($row['off_command'] ?? ''),
+        'elevated'      => !empty($row['elevated']),
+    ];
+}
+
+/**
+ * Retrieve all scripts as array.
+ */
+function getScriptsFromDb(PDO $pdo): array {
+    $stmt = $pdo->query('SELECT * FROM scripts ORDER BY sort_order ASC, rowid ASC');
+    $rows = $stmt->fetchAll();
+    return array_map('formatScriptRow', $rows);
+}
+
+/**
+ * Retrieve single script by ID.
+ */
+function getScriptById(PDO $pdo, string $id): ?array {
+    $stmt = $pdo->prepare('SELECT * FROM scripts WHERE id = :id LIMIT 1');
+    $stmt->execute([':id' => $id]);
+    $row = $stmt->fetch();
+    return $row ? formatScriptRow($row) : null;
+}
+
+/**
+ * Save or update a script in the database.
+ */
+function saveScriptToDb(PDO $pdo, array $item): string {
+    $id = !empty($item['id']) ? (string)$item['id'] : ('act-' . bin2hex(random_bytes(4)));
+    
+    // Check if exists
+    $existing = getScriptById($pdo, $id);
+    if ($existing !== null) {
+        $stmt = $pdo->prepare('UPDATE scripts SET
+            title = :title,
+            description = :description,
+            category = :category,
+            type = :type,
+            interpreter = :interpreter,
+            command = :command,
+            check_command = :check_command,
+            on_command = :on_command,
+            off_command = :off_command,
+            elevated = :elevated
+            WHERE id = :id');
+    } else {
+        $maxOrder = (int)$pdo->query('SELECT COALESCE(MAX(sort_order), 0) FROM scripts')->fetchColumn();
+        $stmt = $pdo->prepare('INSERT INTO scripts (
+            id, title, description, category, type, interpreter,
+            command, check_command, on_command, off_command, elevated, sort_order
+        ) VALUES (
+            :id, :title, :description, :category, :type, :interpreter,
+            :command, :check_command, :on_command, :off_command, :elevated, :sort_order
+        )');
+        $stmt->bindValue(':sort_order', $maxOrder + 1, PDO::PARAM_INT);
     }
-    if (!rename($tmpFile, $file)) {
-        @unlink($tmpFile);
-        return false;
-    }
-    return true;
+
+    $stmt->bindValue(':id', $id);
+    $stmt->bindValue(':title', (string)($item['title'] ?? ''));
+    $stmt->bindValue(':description', (string)($item['description'] ?? ''));
+    $stmt->bindValue(':category', (string)($item['category'] ?? 'General'));
+    $stmt->bindValue(':type', (string)($item['type'] ?? 'button'));
+    $stmt->bindValue(':interpreter', (string)($item['interpreter'] ?? 'powershell'));
+    $stmt->bindValue(':command', (string)($item['command'] ?? ''));
+    $stmt->bindValue(':check_command', (string)($item['check_command'] ?? ''));
+    $stmt->bindValue(':on_command', (string)($item['on_command'] ?? ''));
+    $stmt->bindValue(':off_command', (string)($item['off_command'] ?? ''));
+    $stmt->bindValue(':elevated', !empty($item['elevated']) ? 1 : 0, PDO::PARAM_INT);
+    $stmt->execute();
+
+    return $id;
+}
+
+/**
+ * Delete a script by ID.
+ */
+function deleteScriptFromDb(PDO $pdo, string $id): bool {
+    $stmt = $pdo->prepare('DELETE FROM scripts WHERE id = :id');
+    return $stmt->execute([':id' => $id]);
 }
 
 /**
@@ -111,10 +262,12 @@ function encodePowerShell(string $psScript): string {
     return base64_encode(mb_convert_encoding($scriptWithPrefix, 'UTF-16LE', 'UTF-8'));
 }
 
+$pdo = getDbConnection($dbFile, $legacyJsonFile);
+
 // 1. GET ALL CARDS
 if ($uri === '/api/scripts' && $method === 'GET') {
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(getScripts($dbFile));
+    echo json_encode(getScriptsFromDb($pdo));
     exit;
 }
 
@@ -130,28 +283,10 @@ if ($uri === '/api/scripts' && $method === 'POST') {
         exit;
     }
 
-    $scripts = getScripts($dbFile);
-    $isUpdate = false;
+    $savedId = saveScriptToDb($pdo, $payload);
+    $savedItem = getScriptById($pdo, $savedId);
 
-    if (empty($payload['id'])) {
-        $payload['id'] = 'act-' . bin2hex(random_bytes(4));
-    } else {
-        foreach ($scripts as &$s) {
-            if ($s['id'] === $payload['id']) {
-                $s = array_merge($s, $payload);
-                $isUpdate = true;
-                break;
-            }
-        }
-        unset($s);
-    }
-
-    if (!$isUpdate) {
-        $scripts[] = $payload;
-    }
-
-    saveScripts($dbFile, $scripts);
-    echo json_encode(['success' => true, 'id' => $payload['id'], 'item' => $payload]);
+    echo json_encode(['success' => true, 'id' => $savedId, 'item' => $savedItem]);
     exit;
 }
 
@@ -165,9 +300,7 @@ if (preg_match('#^/api/scripts/delete/([a-zA-Z0-9_-]+)$#', $uri, $matches) && $m
 
 if ($deleteId !== null) {
     header('Content-Type: application/json; charset=utf-8');
-    $scripts = getScripts($dbFile);
-    $filtered = array_values(array_filter($scripts, fn($s) => ($s['id'] ?? '') !== $deleteId));
-    saveScripts($dbFile, $filtered);
+    deleteScriptFromDb($pdo, $deleteId);
     echo json_encode(['success' => true, 'id' => $deleteId]);
     exit;
 }
@@ -175,14 +308,7 @@ if ($deleteId !== null) {
 // 4. CHECK TOGGLE STATUS
 if (preg_match('#^/api/status/([a-zA-Z0-9_-]+)$#', $uri, $matches) && $method === 'GET') {
     header('Content-Type: application/json; charset=utf-8');
-    $scripts = getScripts($dbFile);
-    $target = null;
-    foreach ($scripts as $s) {
-        if (($s['id'] ?? '') === $matches[1]) {
-            $target = $s;
-            break;
-        }
-    }
+    $target = getScriptById($pdo, $matches[1]);
 
     if (!$target || empty($target['check_command'])) {
         echo json_encode(['active' => false]);
@@ -206,14 +332,7 @@ if (preg_match('#^/api/status/([a-zA-Z0-9_-]+)$#', $uri, $matches) && $method ==
 if (preg_match('#^/api/run/([a-zA-Z0-9_-]+)$#', $uri, $matches) && $method === 'POST') {
     header('Content-Type: application/json; charset=utf-8');
     $req = json_decode(file_get_contents('php://input'), true) ?? [];
-    $scripts = getScripts($dbFile);
-    $target = null;
-    foreach ($scripts as $s) {
-        if (($s['id'] ?? '') === $matches[1]) {
-            $target = $s;
-            break;
-        }
-    }
+    $target = getScriptById($pdo, $matches[1]);
 
     if (!$target) {
         http_response_code(404);
@@ -323,7 +442,8 @@ PS;
 if ($uri === '/api/export' && $method === 'GET') {
     header('Content-Type: application/json; charset=utf-8');
     header('Content-Disposition: attachment; filename="scripts-backup.json"');
-    echo file_exists($dbFile) ? file_get_contents($dbFile) : '[]';
+    $allScripts = getScriptsFromDb($pdo);
+    echo json_encode($allScripts, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
     exit;
 }
 
@@ -349,33 +469,28 @@ if ($uri === '/api/import' && $method === 'POST') {
         exit;
     }
 
-    if ($mode === 'merge') {
-        $existing = getScripts($dbFile);
-        $map = [];
-        foreach ($existing as $item) {
-            if (!empty($item['id'])) {
-                $map[$item['id']] = $item;
-            }
+    $pdo->beginTransaction();
+    try {
+        if ($mode === 'replace') {
+            $pdo->exec('DELETE FROM scripts');
         }
-        foreach ($incoming as $item) {
-            $id = !empty($item['id']) ? (string)$item['id'] : ('act-' . bin2hex(random_bytes(4)));
-            $item['id'] = $id;
-            $map[$id] = $item;
-        }
-        $final = array_values($map);
-    } else {
-        // Replace mode: assign IDs if missing
-        foreach ($incoming as &$item) {
-            if (empty($item['id'])) {
-                $item['id'] = 'act-' . bin2hex(random_bytes(4));
-            }
-        }
-        unset($item);
-        $final = $incoming;
-    }
 
-    saveScripts($dbFile, $final);
-    echo json_encode(['success' => true, 'count' => count($final), 'mode' => $mode]);
+        $order = (int)$pdo->query('SELECT COALESCE(MAX(sort_order), 0) FROM scripts')->fetchColumn();
+        foreach ($incoming as $item) {
+            if (empty($item['title'])) continue;
+            saveScriptToDb($pdo, $item);
+        }
+        $pdo->commit();
+
+        $allScripts = getScriptsFromDb($pdo);
+        echo json_encode(['success' => true, 'count' => count($allScripts), 'mode' => $mode]);
+    } catch (\Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        http_response_code(500);
+        echo json_encode(['error' => 'Failed to import scripts: ' . $e->getMessage()]);
+    }
     exit;
 }
 
