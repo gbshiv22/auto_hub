@@ -1,6 +1,15 @@
-# Ignore local temporary/runtime files but allow optional bin/php bundle if user wants portable sharing
+# Ignore local temporary/runtime files
 *.tmp
 *.bak
 php_err.txt
 .DS_Store
 Thumbs.db
+
+# Build artifacts and binaries (build/php_runtime.zip and dist/ are generated via build.bat)
+build/
+dist/
+*.exe
+!bin/php/php.exe
+!bin/php/php-win.exe
+hub.sqlite
+hub.sqlite-journal
